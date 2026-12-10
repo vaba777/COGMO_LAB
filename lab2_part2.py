@@ -78,9 +78,9 @@ for voxel_index in range(20):
 weights = model.coef_[0][:20]
 
 fig, ax = plt.subplots(figsize=(7, 5))
-ax.scatter(voxel_differences, weights)
-ax.set_xlabel("Mean response difference (animate - inanimate)")
-ax.set_ylabel("SVM weight")
+ax.scatter(weights, voxel_differences)
+ax.set_xlabel("SVM weight")
+ax.set_ylabel("Mean response difference (animate - inanimate)")
 ax.set_title("First 20 voxels: response difference and SVM weight")
 fig.tight_layout()
 
@@ -105,7 +105,7 @@ for column_index in range(len(categories[0])):
     )
     print(f"Column {column_index + 1}: {count}")
 
-    # Q2D: Classify human versus non-human animate images.
+# Q2D: Classify human versus non-human animate images.
 human = [
     response
     for response, category in zip(responses, categories)

@@ -28,8 +28,8 @@ fig, ax = plt.subplots(figsize=(7, 6))
 image = ax.imshow(
     rdm,
     cmap="viridis",
-    vmin=0,
-    vmax=2,
+    vmin=0.8,
+    vmax=1.2,
     interpolation="nearest",
 )
 fig.colorbar(image, ax=ax, label="Dissimilarity (1 - Pearson r)")
@@ -78,19 +78,16 @@ result = ttest_ind(
 )
 print(f"Q3B t = {result.statistic:.4f}, p = {result.pvalue:.6g}")
 
-# Q3C: Plot mean correlations for same and different animacy pairs.
-same_correlations = 1 - same_dissimilarity
-different_correlations = 1 - different_dissimilarity
-
-groups = [same_correlations, different_correlations]
+# Q3C: Plot the unique-pair dissimilarities used in the t-test.
+groups = [same_dissimilarity, different_dissimilarity]
 group_means = [values.mean() for values in groups]
 group_sems = [
     np.std(values, ddof=1) / np.sqrt(len(values))
     for values in groups
 ]
 
-print(f"Same-category mean correlation: {group_means[0]:.4f}")
-print(f"Different-category mean correlation: {group_means[1]:.4f}")
+print(f"Same-category mean dissimilarity: {group_means[0]:.4f}")
+print(f"Different-category mean dissimilarity: {group_means[1]:.4f}")
 
 fig2, ax2 = plt.subplots(figsize=(7, 5))
 ax2.bar(
@@ -99,9 +96,8 @@ ax2.bar(
     yerr=group_sems,
     capsize=6,
 )
-ax2.axhline(0, color="black", linewidth=1)
-ax2.set_ylabel("Mean Pearson correlation (r)")
-ax2.set_title("Neural similarity of image pairs")
+ax2.set_ylabel("Mean dissimilarity (1 - Pearson r)")
+ax2.set_title("Neural dissimilarity by animacy")
 fig2.tight_layout()
 
 output_file_3c = Path(__file__).resolve().parent / "lab2_q3c.png"
@@ -110,12 +106,41 @@ print(f"Q3C figure saved to: {output_file_3c}")
 
 # plt.show()
 
-import csv
+# Q3D: Correlate the behavioral and fMRI RDMs using unique pairs only.
+behaviour_rdm = np.genfromtxt(
+    data_folder / "BehaviourRDM.csv",
+    delimiter=",",
+    skip_header=1,
+    encoding="utf-8-sig",
+)[:, 1:]
 
-with (data_folder / "BehaviourRDM.csv").open(
-    encoding="utf-8-sig", newline=""
-) as file:
-    reader = csv.reader(file)
-    for i in range(3):
-        row = next(reader)
-        print(f"BehaviourRDM row {i + 1}: {len(row)} columns; first five: {row[:5]}")
+if behaviour_rdm.shape != rdm.shape:
+    raise ValueError(
+        f"Expected an {rdm.shape} behavioral RDM, got {behaviour_rdm.shape}."
+    )
+
+
+def unique_pairs(matrix, image_indices):
+    """Return the upper-triangle values for a selected set of images."""
+    submatrix = matrix[np.ix_(image_indices, image_indices)]
+    rows, columns = np.triu_indices(len(image_indices), k=1)
+    return submatrix[rows, columns]
+
+
+def rdm_correlation(image_indices):
+    neural_values = unique_pairs(rdm, image_indices)
+    behavioral_values = unique_pairs(behaviour_rdm, image_indices)
+    return np.corrcoef(neural_values, behavioral_values)[0, 1]
+
+
+all_images = np.arange(len(animacy))
+animate_images = np.flatnonzero(animacy == 1)
+inanimate_images = np.flatnonzero(animacy == 0)
+
+all_r = rdm_correlation(all_images)
+animate_r = rdm_correlation(animate_images)
+inanimate_r = rdm_correlation(inanimate_images)
+
+print(f"Q3D all categories: r = {all_r:.4f}")
+print(f"Q3D animate only: r = {animate_r:.4f}")
+print(f"Q3D inanimate only: r = {inanimate_r:.4f}")
